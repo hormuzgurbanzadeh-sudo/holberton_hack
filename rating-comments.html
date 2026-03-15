@@ -1,0 +1,761 @@
+<!--
+  ════════════════════════════════════════════════════════
+  NEBULA — rating-comments.html  (Animated Edition)
+  Restoran / Yemək Reytinq + Şərh Komponenti
+  main-user.html içinə daxil edilməsi üçün hazırdır
+  ════════════════════════════════════════════════════════
+-->
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodStack – Reytinq</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+
+/* ═══════════════════════════════════════
+   DEMO WRAPPER (main-user.html-ə daxil
+   edildikdə bu blok silinəcək)
+═══════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --orange: #D95F1A;
+  --orange2: #E87835;
+  --orange3: #B54A10;
+  --cream: #FAF6F0;
+  --cream2: #F5EDE0;
+  --text: #2C1A0E;
+  --text2: #7A5C40;
+  --border: #EDD8C0;
+  --white: #fff;
+  --gold: #F7A535;
+  --amber: #FFCA62;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--cream);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* ═══════════════════════════════════════
+   ARXA FON ANİMASİYALARI
+═══════════════════════════════════════ */
+
+/* 1. Gradient mesh — yavaş nəfəs alan */
+.bg-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgba(217,95,26,.10) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 80% at 85% 75%, rgba(247,165,53,.12) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,202,98,.06) 0%, transparent 60%),
+    var(--cream);
+  animation: meshBreath 8s ease-in-out infinite alternate;
+}
+@keyframes meshBreath {
+  0%   { background-size: 100% 100%, 100% 100%, 100% 100%; filter: hue-rotate(0deg); }
+  50%  { background-size: 110% 120%, 115% 105%, 108% 112%; filter: hue-rotate(4deg); }
+  100% { background-size: 105% 95%,  90%  115%, 95%  105%; filter: hue-rotate(-3deg); }
+}
+
+/* 2. Üzən yemək emojilər */
+.bg-floaties {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.floaty {
+  position: absolute;
+  font-size: 1.6rem;
+  opacity: 0;
+  animation: floatUp linear infinite;
+  filter: blur(0px);
+  will-change: transform, opacity;
+}
+@keyframes floatUp {
+  0%   { opacity: 0;   transform: translateY(0)    rotate(0deg)   scale(.7); }
+  8%   { opacity: .22; }
+  85%  { opacity: .18; }
+  100% { opacity: 0;   transform: translateY(-110vh) rotate(360deg) scale(1.1); }
+}
+
+/* 3. Parlaq zərrəciklər (sparkle) */
+.bg-sparks {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--gold), var(--orange2));
+  animation: sparkle ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes sparkle {
+  0%,100% { opacity: 0; transform: scale(0) rotate(0deg); }
+  30%     { opacity: .7; transform: scale(1) rotate(90deg); }
+  60%     { opacity: .4; transform: scale(1.4) rotate(180deg); }
+}
+
+/* 4. Slow-drifting orb-lar */
+.bg-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: .18;
+  animation: orbDrift ease-in-out infinite alternate;
+  z-index: 0;
+  pointer-events: none;
+}
+.orb1 { width: 420px; height: 420px; background: radial-gradient(circle, #E87835, transparent); top: -100px; left: -120px; animation-duration: 12s; }
+.orb2 { width: 320px; height: 320px; background: radial-gradient(circle, #F7A535, transparent); bottom: -80px; right: -80px; animation-duration: 15s; animation-delay: -4s; }
+.orb3 { width: 240px; height: 240px; background: radial-gradient(circle, #FFCA62, transparent); top: 40%; left: 60%; animation-duration: 18s; animation-delay: -8s; opacity: .12; }
+@keyframes orbDrift {
+  0%   { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(30px, -20px) scale(1.08); }
+  66%  { transform: translate(-15px, 25px) scale(.95); }
+  100% { transform: translate(20px, -30px) scale(1.05); }
+}
+
+/* 5. Nazik xətt şəbəkəsi (noise texture overlay) */
+.bg-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+/* 6. Horizontal shimmer lines */
+.bg-lines {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.shimmer-line {
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(217,95,26,.1) 30%, rgba(247,165,53,.15) 50%, rgba(217,95,26,.1) 70%, transparent 100%);
+  animation: shimmerMove linear infinite;
+  opacity: 0;
+}
+@keyframes shimmerMove {
+  0%   { opacity: 0; transform: translateX(-100%); }
+  10%  { opacity: 1; }
+  90%  { opacity: .6; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+
+/* ═══════════════════════════════════════
+   WIDGET CONTAINER
+═══════════════════════════════════════ */
+.rc-page-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 520px;
+}
+
+.rc-page-title {
+  text-align: center;
+  margin-bottom: 22px;
+}
+.rc-page-title h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.8rem;
+  color: var(--text);
+  line-height: 1.2;
+}
+.rc-page-title p {
+  font-size: .82rem;
+  color: var(--text2);
+  margin-top: 5px;
+}
+.rc-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 14px;
+  background: rgba(217,95,26,.1);
+  border: 1px solid rgba(217,95,26,.2);
+  border-radius: 20px;
+  font-size: .7rem;
+  color: var(--orange);
+  font-weight: 600;
+  margin-bottom: 10px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+
+/* Reveal animation */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity .7s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1);
+}
+.reveal.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ═══════════════════════════════════════
+   RATING WIDGET
+═══════════════════════════════════════ */
+.rc-widget {
+  background: rgba(255,255,255,.82);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgba(217,95,26,.14);
+  border-radius: 24px;
+  padding: 26px 28px;
+  margin-top: 0;
+  font-family: 'DM Sans', sans-serif;
+  box-shadow:
+    0 8px 40px rgba(44,26,14,.08),
+    0 2px 0 rgba(255,255,255,.9) inset,
+    0 -1px 0 rgba(217,95,26,.06) inset;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Widget içi parıltı çizgisi */
+.rc-widget::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--orange2), var(--gold), var(--orange2), transparent);
+  background-size: 200% 100%;
+  animation: topShine 3s linear infinite;
+  border-radius: 24px 24px 0 0;
+}
+@keyframes topShine {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Widget köşe aksan */
+.rc-widget::after {
+  content: '🍽️';
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  font-size: 1.5rem;
+  opacity: .12;
+  animation: iconSpin 20s linear infinite;
+}
+@keyframes iconSpin {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.15); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* Ümumi reytinq göstərimi */
+.rc-summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(217,95,26,.1);
+  margin-bottom: 18px;
+}
+
+.rc-score-wrap {
+  position: relative;
+}
+.rc-big-score {
+  font-size: 3.2rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+  font-family: 'Playfair Display', serif;
+  background: linear-gradient(135deg, var(--text), var(--orange3));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.rc-stars-big {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.rc-star {
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: transform .2s cubic-bezier(.34,1.56,.64,1), filter .2s;
+  user-select: none;
+}
+.rc-star:hover { transform: scale(1.4); }
+
+.rc-total-text {
+  font-size: .78rem;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+/* Şərh siyahısı */
+.rc-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217,95,26,.2) transparent;
+  padding-right: 4px;
+  margin-bottom: 18px;
+}
+
+.rc-comment {
+  background: rgba(250,246,240,.75);
+  border: 1px solid rgba(229,202,176,.5);
+  border-radius: 16px;
+  padding: 13px 16px;
+  animation: rcFadeIn .4s cubic-bezier(.22,1,.36,1) both;
+  transition: box-shadow .2s, border-color .2s, transform .2s;
+}
+.rc-comment:hover {
+  border-color: rgba(217,95,26,.22);
+  box-shadow: 0 4px 18px rgba(217,95,26,.08);
+  transform: translateY(-1px);
+}
+
+@keyframes rcFadeIn {
+  from { opacity: 0; transform: translateY(14px) scale(.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.rc-comment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+
+.rc-comment-author {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rc-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #D95F1A, #E87835);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .85rem;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(217,95,26,.28);
+}
+
+.rc-name  { font-weight: 600; font-size: .84rem; color: var(--text); }
+.rc-date  { font-size: .68rem; color: #C4A080; }
+.rc-stars-small { display: flex; gap: 2px; }
+.rc-text  { font-size: .81rem; color: #5C3A1E; line-height: 1.6; }
+
+/* Şərh yazma formu */
+.rc-form {
+  border-top: 1px solid rgba(217,95,26,.1);
+  padding-top: 18px;
+}
+
+.rc-form-title {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--text2);
+  margin-bottom: 12px;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+}
+
+.rc-star-picker {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rc-pick-star {
+  font-size: 1.7rem;
+  cursor: pointer;
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1), filter .22s;
+  filter: grayscale(1) opacity(.35);
+  display: inline-block;
+}
+.rc-pick-star.lit      { filter: grayscale(0) opacity(1) drop-shadow(0 2px 6px rgba(247,165,53,.5)); }
+.rc-pick-star:hover    { transform: scale(1.35) rotate(-5deg); filter: grayscale(0) opacity(.8); }
+.rc-pick-star.lit:hover{ transform: scale(1.35) rotate(5deg); }
+
+.rc-textarea {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1.5px solid #E5CAB0;
+  border-radius: 16px;
+  background: rgba(255,255,255,.7);
+  font-family: 'DM Sans', sans-serif;
+  font-size: .83rem;
+  color: var(--text);
+  resize: none;
+  height: 74px;
+  line-height: 1.55;
+  outline: none;
+  transition: border-color .22s, box-shadow .22s, background .22s;
+}
+.rc-textarea:focus {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(217,95,26,.11);
+  background: rgba(255,255,255,.92);
+}
+.rc-textarea::placeholder { color: #C4A080; }
+
+.rc-submit {
+  margin-top: 10px;
+  padding: 11px 26px;
+  border: 1.8px solid var(--orange);
+  border-radius: 50px;
+  background: transparent;
+  color: var(--orange);
+  font-family: 'DM Sans', sans-serif;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform .15s, box-shadow .2s;
+}
+.rc-submit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #D95F1A, #E87835);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .3s cubic-bezier(.22,1,.36,1);
+  z-index: 0;
+}
+.rc-submit span { position: relative; z-index: 1; transition: color .2s; }
+.rc-submit:hover::after { transform: scaleX(1); }
+.rc-submit:hover span  { color: #fff; }
+.rc-submit:hover { box-shadow: 0 6px 20px rgba(217,95,26,.3); }
+.rc-submit:active { transform: scale(.97); }
+
+/* Confetti burst on submit */
+.rc-confetti {
+  position: absolute;
+  pointer-events: none;
+  z-index: 10;
+}
+.rc-conf-piece {
+  position: absolute;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  animation: confPop .6s cubic-bezier(.22,1,.36,1) forwards;
+  opacity: 0;
+}
+@keyframes confPop {
+  0%   { opacity: 1; transform: translate(0,0) scale(1); }
+  100% { opacity: 0; transform: var(--cf-end) scale(.3); }
+}
+
+.rc-empty {
+  text-align: center;
+  padding: 22px;
+  color: #C4A080;
+  font-size: .82rem;
+}
+</style>
+
+<!-- ═══ ARXA FON LAYER-LƏRİ ═══ -->
+<div class="bg-mesh"></div>
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+<div class="bg-orb orb3"></div>
+<div class="bg-floaties" id="bgFloaties"></div>
+<div class="bg-sparks"   id="bgSparks"></div>
+<div class="bg-lines"    id="bgLines"></div>
+<div class="bg-grain"></div>
+
+<!-- ═══ WIDGET ═══ -->
+<div class="rc-page-wrap">
+  <div class="rc-page-title reveal">
+    <div class="rc-title-badge">⭐ Rəylər & Reytinq</div>
+    <h1>Restoran haqqında nə düşünürsünüz?</h1>
+    <p>Hər şərh başqalarına doğru seçim etməyə kömək edir</p>
+  </div>
+
+  <div class="rc-widget reveal" id="rcWidget-demo" style="transition-delay:.12s">
+
+    <div class="rc-summary">
+      <div class="rc-score-wrap">
+        <div class="rc-big-score" id="rcAvg-demo">0.0</div>
+        <div class="rc-stars-big" id="rcBigStars-demo">☆☆☆☆☆</div>
+        <div class="rc-total-text" id="rcTotal-demo">Hələ şərh yoxdur</div>
+      </div>
+    </div>
+
+    <div class="rc-comments" id="rcList-demo">
+      <div class="rc-empty">Birinci şərhi siz yazın! 🍽️</div>
+    </div>
+
+    <div class="rc-form">
+      <div class="rc-form-title">Sizin qiymətləndirməniz</div>
+      <div class="rc-star-picker" id="rcPicker-demo">
+        <span class="rc-pick-star" data-v="1" onclick="NebulaRating.pickStar('demo',1)">⭐</span>
+        <span class="rc-pick-star" data-v="2" onclick="NebulaRating.pickStar('demo',2)">⭐</span>
+        <span class="rc-pick-star" data-v="3" onclick="NebulaRating.pickStar('demo',3)">⭐</span>
+        <span class="rc-pick-star" data-v="4" onclick="NebulaRating.pickStar('demo',4)">⭐</span>
+        <span class="rc-pick-star" data-v="5" onclick="NebulaRating.pickStar('demo',5)">⭐</span>
+      </div>
+      <textarea
+        class="rc-textarea"
+        id="rcInput-demo"
+        placeholder="Yemək haqqında fikirlərinizi bölüşün..."
+      ></textarea>
+      <br>
+      <button class="rc-submit" id="rcSubmitBtn-demo" onclick="NebulaRating.submit('demo')">
+        <span>Şərh göndər →</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   ARXA FON ANİMASİYA ENGİNİ
+══════════════════════════════════════════════════ */
+
+// 1. Üzən yemək emojilər
+(function spawnFloaties(){
+  const emojis = ['🍕','🥘','🍰','🍜','🥗','🧆','🍣','🥙','🫕','🍩','🥐','🍱','🍛','🥧','🍤','🧁','🥩','🍔'];
+  const wrap = document.getElementById('bgFloaties');
+  function spawn(){
+    const el = document.createElement('div');
+    el.className = 'floaty';
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    const size = 1.1 + Math.random() * 1.2;
+    el.style.cssText = `
+      left: ${Math.random() * 100}%;
+      bottom: -60px;
+      font-size: ${size}rem;
+      animation-duration: ${12 + Math.random() * 18}s;
+      animation-delay: ${Math.random() * 4}s;
+      filter: blur(${Math.random() > .75 ? '1.5px' : '0'});
+    `;
+    wrap.appendChild(el);
+    el.addEventListener('animationend', ()=> el.remove());
+  }
+  // initial burst
+  for(let i=0;i<8;i++) setTimeout(spawn, i * 600);
+  // continuous spawn
+  setInterval(spawn, 2200);
+})();
+
+// 2. Sparkle zərrəciklər
+(function spawnSparks(){
+  const wrap = document.getElementById('bgSparks');
+  function spawn(){
+    const el = document.createElement('div');
+    el.className = 'spark';
+    const colors = ['#F7A535','#D95F1A','#E87835','#FFCA62','#FF8C42'];
+    el.style.cssText = `
+      left: ${5 + Math.random() * 90}%;
+      top:  ${5 + Math.random() * 90}%;
+      width: ${3 + Math.random() * 5}px;
+      height: ${3 + Math.random() * 5}px;
+      background: radial-gradient(circle, ${colors[Math.floor(Math.random()*colors.length)]}, transparent);
+      animation-duration: ${2 + Math.random() * 3}s;
+      animation-delay: ${Math.random() * 2}s;
+    `;
+    wrap.appendChild(el);
+    el.addEventListener('animationend', ()=> el.remove());
+  }
+  for(let i=0;i<20;i++) setTimeout(spawn, i * 200);
+  setInterval(spawn, 300);
+})();
+
+// 3. Shimmer xətləri
+(function spawnLines(){
+  const wrap = document.getElementById('bgLines');
+  function spawn(){
+    const el = document.createElement('div');
+    el.className = 'shimmer-line';
+    el.style.cssText = `
+      top: ${Math.random() * 100}%;
+      animation-duration: ${4 + Math.random() * 6}s;
+      animation-delay: ${Math.random() * 3}s;
+      opacity: 0;
+    `;
+    wrap.appendChild(el);
+    el.addEventListener('animationend', ()=> el.remove());
+  }
+  for(let i=0;i<4;i++) setTimeout(spawn, i * 1200);
+  setInterval(spawn, 1800);
+})();
+
+// 4. Reveal observer
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('active'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+
+// 5. Confetti burst
+function burstConfetti(btn) {
+  const rect = btn.getBoundingClientRect();
+  const cx = rect.left + rect.width/2;
+  const cy = rect.top + rect.height/2;
+  const colors = ['#D95F1A','#F7A535','#E87835','#FFCA62','#FF6B35','#FFF176'];
+  const wrap = document.createElement('div');
+  wrap.className = 'rc-confetti';
+  wrap.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;z-index:9999;pointer-events:none;`;
+  for(let i=0;i<14;i++){
+    const p = document.createElement('div');
+    p.className = 'rc-conf-piece';
+    const angle = (i / 14) * Math.PI * 2;
+    const dist  = 40 + Math.random() * 50;
+    const ex = Math.cos(angle) * dist;
+    const ey = Math.sin(angle) * dist;
+    p.style.cssText = `
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      width: ${4 + Math.random()*5}px;
+      height: ${4 + Math.random()*5}px;
+      border-radius: ${Math.random() > .5 ? '50%' : '2px'};
+      animation-delay: ${Math.random() * .1}s;
+      --cf-end: translate(${ex}px, ${ey}px);
+    `;
+    wrap.appendChild(p);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(() => wrap.remove(), 800);
+}
+
+/* ══════════════════════════════════════════════════
+   NebulaRating Engine
+══════════════════════════════════════════════════ */
+const NebulaRating = {
+  _selected: {},
+  key(rid){ return `nebula_ratings_${rid}`; },
+  getAll(rid){
+    try { return JSON.parse(localStorage.getItem(this.key(rid)) || '[]'); }
+    catch(e){ return []; }
+  },
+  pickStar(rid, val){
+    this._selected[rid] = val;
+    const picker = document.getElementById(`rcPicker-${rid}`);
+    if(!picker) return;
+    picker.querySelectorAll('.rc-pick-star').forEach((s,i) => {
+      s.classList.toggle('lit', i < val);
+    });
+  },
+  submit(rid){
+    const val  = this._selected[rid] || 0;
+    const text = (document.getElementById(`rcInput-${rid}`)?.value || '').trim();
+    // Demo mode: NebulaAuth yoxdur
+    let author = 'İstifadəçi';
+    try {
+      const s = NebulaAuth.getSession();
+      if(s) author = `${s.fname||''} ${s.lname||''}`.trim() || 'İstifadəçi';
+    } catch(e){}
+
+    if(!val){ alert('Zəhmət olmasa ulduz seçin!'); return; }
+
+    const review = {
+      id    : Date.now(), rid, rating: val, text,
+      author,
+      date  : new Date().toLocaleDateString('az-AZ', { day:'2-digit', month:'short', year:'numeric' })
+    };
+    const all = this.getAll(rid);
+    all.unshift(review);
+    localStorage.setItem(this.key(rid), JSON.stringify(all));
+
+    this._selected[rid] = 0;
+    const inp = document.getElementById(`rcInput-${rid}`);
+    if(inp) inp.value = '';
+    document.getElementById(`rcPicker-${rid}`)
+      ?.querySelectorAll('.rc-pick-star').forEach(s => s.classList.remove('lit'));
+
+    // confetti
+    const btn = document.getElementById(`rcSubmitBtn-${rid}`);
+    if(btn) burstConfetti(btn);
+
+    this.render(rid);
+  },
+  starsHTML(rating){
+    return Array.from({length:5}, (_,i) =>
+      `<span style="color:${i < Math.round(rating) ? '#F7A535' : '#E5CAB0'};font-size:.82rem;
+       ${i < Math.round(rating) ? 'filter:drop-shadow(0 1px 3px rgba(247,165,53,.5))' : ''}">★</span>`
+    ).join('');
+  },
+  render(rid){
+    const all = this.getAll(rid);
+    const avgEl   = document.getElementById(`rcAvg-${rid}`);
+    const starsEl = document.getElementById(`rcBigStars-${rid}`);
+    const totalEl = document.getElementById(`rcTotal-${rid}`);
+    const listEl  = document.getElementById(`rcList-${rid}`);
+    if(!listEl) return;
+    if(all.length === 0){
+      if(avgEl)   avgEl.textContent  = '0.0';
+      if(starsEl) starsEl.innerHTML  = '☆☆☆☆☆';
+      if(totalEl) totalEl.textContent = 'Hələ şərh yoxdur';
+      listEl.innerHTML = '<div class="rc-empty">Birinci şərhi siz yazın! 🍽️</div>';
+      return;
+    }
+    const avg = (all.reduce((s,r) => s + r.rating, 0) / all.length).toFixed(1);
+    if(avgEl)   avgEl.textContent   = avg;
+    if(starsEl) starsEl.innerHTML   = this.starsHTML(avg);
+    if(totalEl) totalEl.textContent = `${all.length} rəy əsasında`;
+    listEl.innerHTML = all.map(r => `
+      <div class="rc-comment">
+        <div class="rc-comment-header">
+          <div class="rc-comment-author">
+            <div class="rc-avatar">${(r.author[0]||'?').toUpperCase()}</div>
+            <div>
+              <div class="rc-name">${r.author}</div>
+              <div class="rc-date">${r.date}</div>
+            </div>
+          </div>
+          <div class="rc-stars-small">${this.starsHTML(r.rating)}</div>
+        </div>
+        ${r.text ? `<div class="rc-text">${r.text}</div>` : ''}
+      </div>
+    `).join('');
+  },
+  initAll(){
+    document.querySelectorAll('[id^="rcWidget-"]').forEach(el => {
+      const rid = el.id.replace('rcWidget-','');
+      this.render(rid);
+    });
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => NebulaRating.initAll());
+NebulaRating.initAll();
+</script>
+</html>

@@ -1,0 +1,360 @@
+<!--
+  ════════════════════════════════════════════════════════
+  NEBULA — tracking-map.html
+  İstifadəçi üçün Real-Vaxt Kuryer İzləmə Komponenti
+  Leaflet.js (OpenStreetMap) ilə — pulsuz, API key lazım deyil
+  ════════════════════════════════════════════════════════
+  İSTİFADƏ:
+    1. Bu faylı main-user.html-ə <iframe> ilə əlavə edin:
+       <iframe src="tracking-map.html?orderId=12345" ...></iframe>
+    2. Və ya bu faylın <style> + <div> + <script> hissələrini
+       birbaşa main-user.html-ə köçürün.
+  ════════════════════════════════════════════════════════
+-->
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodStack – İzləmə</title>
+
+<!-- Leaflet.js — pulsuz, OpenStreetMap -->
+<link  rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:#FAF6F0;color:#2C1A0E;}
+
+.track-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-height: 680px;
+}
+
+/* Üst status şeridi */
+.track-header {
+  background: #fff;
+  border-bottom: 1px solid rgba(217,95,26,.12);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.track-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 50px;
+  font-size: .78rem;
+  font-weight: 500;
+}
+
+.track-status-badge.on-way {
+  background: rgba(67,160,71,.1);
+  color: #2E7D32;
+  border: 1px solid rgba(67,160,71,.25);
+}
+
+.track-status-badge .pulse {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #43A047;
+  animation: trackPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes trackPulse {
+  0%,100%{ transform: scale(1); opacity:1; }
+  50%    { transform: scale(1.6); opacity:.5; }
+}
+
+.track-eta {
+  font-size: .85rem;
+  color: #9A7050;
+}
+
+.track-eta strong {
+  color: #D95F1A;
+  font-weight: 600;
+}
+
+/* Xəritə */
+#nebulaMap {
+  flex: 1;
+  z-index: 0;
+}
+
+/* Alt məlumat paneli */
+.track-info {
+  background: #fff;
+  border-top: 1px solid rgba(217,95,26,.12);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.courier-avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg,#D95F1A,#E87835);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(217,95,26,.3);
+}
+
+.courier-details { flex: 1; }
+.courier-name  { font-size: .9rem; font-weight: 600; color:#2C1A0E; }
+.courier-phone { font-size: .76rem; color:#9A7050; }
+
+.track-call-btn {
+  padding: 9px 18px;
+  border: 1.8px solid #D95F1A;
+  border-radius: 50px;
+  background: transparent;
+  color: #D95F1A;
+  font-size: .82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+
+.track-call-btn:hover {
+  background: #D95F1A;
+  color: #fff;
+}
+
+/* Leaflet ikonunu gizlətmə (custom icon üçün) */
+.nebula-marker {
+  background: #D95F1A;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgba(217,95,26,.5);
+}
+</style>
+</head>
+<body>
+
+<div class="track-container">
+
+  <!-- Üst status şeridi -->
+  <div class="track-header">
+    <div class="track-status-badge on-way">
+      <span class="pulse"></span>
+      Kuryer yolda
+    </div>
+    <div class="track-eta">
+      Təxmini çatdırılma: <strong id="etaText">~12 dəq</strong>
+    </div>
+  </div>
+
+  <!-- Leaflet xəritəsi -->
+  <div id="nebulaMap"></div>
+
+  <!-- Kuryer məlumatı -->
+  <div class="track-info">
+    <div class="courier-avatar">🛵</div>
+    <div class="courier-details">
+      <div class="courier-name" id="courierNameDisplay">Əli Hüseynov</div>
+      <div class="courier-phone" id="courierPhoneDisplay">+994 50 XXX XX XX</div>
+    </div>
+    <button class="track-call-btn" onclick="callCourier()">📞 Zəng et</button>
+  </div>
+
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════
+   NEBULA TRACKING ENGINE
+   
+   REAL BACKEND ÜÇÜN NƏ LAZIMDIR:
+   ─────────────────────────────────────────────────
+   1. WebSocket bağlantısı (kuryer app-dan koordinatlar):
+      const ws = new WebSocket('wss://your-api.com/track?orderId=...');
+      ws.onmessage = (e) => {
+        const { lat, lng, eta } = JSON.parse(e.data);
+        updateCourierPosition(lat, lng);
+        etaEl.textContent = `~${eta} dəq`;
+      };
+   
+   2. Alternativ: Polling (hər 5 saniyə API sorğusu):
+      setInterval(async () => {
+        const r = await fetch(`/api/orders/${orderId}/location`);
+        const { lat, lng } = await r.json();
+        updateCourierPosition(lat, lng);
+      }, 5000);
+   
+   HAZIRDA: Bakı daxilindəki simulyasiya hərəkəti
+════════════════════════════════════════════════════ */
+
+// ── Bakı koordinatları ──
+const BAKU_CENTER = [40.4093, 49.8671];
+const CUSTOMER_POS = [40.4093, 49.8671]; // Müştəri yeri (gerçəkdə GPS-dən)
+
+// ── Kuryer başlanğıc yeri (simulyasiya) ──
+let courierPos = [40.3960, 49.8512];
+let stepCount  = 0;
+
+// ── Xəritəni inisializasiya et ──
+const map = L.map('nebulaMap').setView(BAKU_CENTER, 14);
+
+// OpenStreetMap tile-ları (pulsuz)
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 19
+}).addTo(map);
+
+// ── Müştəri markeri ──
+const customerIcon = L.divIcon({
+  html: `<div style="
+    width:36px;height:36px;
+    background:#2C1A0E;
+    border:3px solid #fff;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1rem;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+  ">🏠</div>`,
+  className: '',
+  iconSize: [36,36],
+  iconAnchor: [18,18]
+});
+
+L.marker(CUSTOMER_POS, { icon: customerIcon })
+  .addTo(map)
+  .bindPopup('<b>Sizin ünvanınız</b>')
+  .openPopup();
+
+// ── Kuryer markeri ──
+const courierIcon = L.divIcon({
+  html: `<div style="
+    width:40px;height:40px;
+    background:linear-gradient(135deg,#D95F1A,#E87835);
+    border:3px solid #fff;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.2rem;
+    box-shadow:0 4px 18px rgba(217,95,26,.5);
+    animation:courierPulse 1.8s ease-in-out infinite;
+  ">🛵</div>`,
+  className: '',
+  iconSize: [40,40],
+  iconAnchor: [20,20]
+});
+
+const courierMarker = L.marker(courierPos, { icon: courierIcon })
+  .addTo(map)
+  .bindPopup('<b>Kuryeriniz yaxınlaşır</b>');
+
+// Yol xətti
+const routeLine = L.polyline([courierPos, CUSTOMER_POS], {
+  color: '#D95F1A',
+  weight: 3.5,
+  opacity: .7,
+  dashArray: '8, 6'
+}).addTo(map);
+
+// ── ETA elementi ──
+const etaEl = document.getElementById('etaText');
+
+// ── Kuryer mövqeyini yenilə ──
+function updateCourierPosition(lat, lng){
+  courierPos = [lat, lng];
+  courierMarker.setLatLng(courierPos);
+  routeLine.setLatLngs([courierPos, CUSTOMER_POS]);
+
+  // Məsafəyə görə ETA hesabla (sadə)
+  const dist = map.distance(courierPos, CUSTOMER_POS); // metr
+  const eta  = Math.max(1, Math.round(dist / 350)); // ~350 m/dəq
+  etaEl.textContent = `~${eta} dəq`;
+
+  // Yaxınlaşdıqda xəritəni ortala
+  if(dist < 300){
+    map.fitBounds([courierPos, CUSTOMER_POS], { padding: [40,40] });
+  }
+}
+
+// ── SİMULYASİYA: Kuryer müştəriyə doğru irəliləyir ──
+// REAL BACKEND-DƏ BU setInterval silinib WebSocket ilə əvəzlənir
+function simulateMovement(){
+  const steps = 60; // addım sayı
+  const dlat  = (CUSTOMER_POS[0] - 40.3960) / steps;
+  const dlng  = (CUSTOMER_POS[1] - 49.8512) / steps;
+
+  const interval = setInterval(() => {
+    if(stepCount >= steps){
+      clearInterval(interval);
+      etaEl.textContent = 'Çatdırıldı! ✅';
+      document.querySelector('.track-status-badge').innerHTML = '✅ Çatdırıldı';
+      document.querySelector('.track-status-badge').className = 'track-status-badge on-way';
+      document.querySelector('.track-status-badge').style.background = 'rgba(67,160,71,.12)';
+      return;
+    }
+    stepCount++;
+    const newLat = 40.3960 + dlat * stepCount + (Math.random()-.5)*.0008;
+    const newLng = 49.8512 + dlng * stepCount + (Math.random()-.5)*.0008;
+    updateCourierPosition(newLat, newLng);
+  }, 3000); // hər 3 saniyə (real: hər 5 saniyə)
+}
+
+simulateMovement();
+
+// ── Zəng funksiyası ──
+function callCourier(){
+  const phone = document.getElementById('courierPhoneDisplay').textContent;
+  // Real backend-dən kuryer nömrəsi gəlir
+  alert(`Kuryerə zəng: ${phone}\n\n(Real tətbiqdə tel: protokolu işləyər)`);
+}
+
+/* ════════════════════════════════════════════════
+   REAL BACKEND İNTEQRASİYA NÜMUNƏSİ
+   (Bu kod işləmir — sadəcə şablon)
+════════════════════════════════════════════════
+
+// WebSocket ilə real-vaxt tracking:
+function initRealTracking(orderId){
+  const ws = new WebSocket(`wss://api.nebula.az/track?order=${orderId}`);
+
+  ws.onopen = () => console.log('Tracking bağlandı');
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    // { lat: 40.41, lng: 49.87, eta: 8, courierName: "Əli", courierPhone: "+994..." }
+    updateCourierPosition(data.lat, data.lng);
+    document.getElementById('etaText').textContent = `~${data.eta} dəq`;
+    document.getElementById('courierNameDisplay').textContent = data.courierName;
+    document.getElementById('courierPhoneDisplay').textContent = data.courierPhone;
+  };
+
+  ws.onerror = () => {
+    // WebSocket bağlanmasa polling-ə keç
+    startPolling(orderId);
+  };
+}
+
+// Polling alternativ (WebSocket yoxdursa):
+function startPolling(orderId){
+  setInterval(async () => {
+    try {
+      const res  = await fetch(`/api/orders/${orderId}/location`);
+      const data = await res.json();
+      updateCourierPosition(data.lat, data.lng);
+    } catch(e){ console.error('Location fetch failed:', e); }
+  }, 5000);
+}
+
+// Səhifə açılanda:
+const orderId = new URLSearchParams(location.search).get('orderId');
+if(orderId) initRealTracking(orderId);
+
+═══════════════════════════════════════════════ */
+</script>
+</body>
+</html>
